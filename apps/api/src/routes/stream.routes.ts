@@ -7,11 +7,20 @@ export async function registerStreamRoutes(app: FastifyInstance, ctx: AppContext
   app.get('/api/stream', { preHandler: [requireAuth] }, async (request, reply) => {
     const userId = request.authUser!.id;
 
+    const reqOrigin = request.headers.origin;
+    const allowOrigin =
+      reqOrigin &&
+      (reqOrigin === ctx.env.APP_URL ||
+        reqOrigin === ctx.env.APP_URL.replace(/^https:\/\//, 'http://') ||
+        /^https:\/\/mysanta[a-z0-9-]*\.vercel\.app$/.test(reqOrigin))
+        ? reqOrigin
+        : ctx.env.APP_URL;
+
     reply.raw.writeHead(200, {
       'Content-Type': 'text/event-stream',
       'Cache-Control': 'no-cache, no-transform',
       Connection: 'keep-alive',
-      'Access-Control-Allow-Origin': ctx.env.APP_URL,
+      'Access-Control-Allow-Origin': allowOrigin,
       'Access-Control-Allow-Credentials': 'true',
     });
 

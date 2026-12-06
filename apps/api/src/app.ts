@@ -49,8 +49,19 @@ export async function buildApp(deps: BuildAppDeps): Promise<FastifyInstance> {
         },
   });
 
+  const allowedOrigins = new Set<string>([
+    env.APP_URL,
+    env.APP_URL.replace(/^https:\/\//, 'http://'),
+  ]);
+
   await app.register(cors, {
-    origin: env.APP_URL,
+    origin: (origin, cb) => {
+      if (!origin || allowedOrigins.has(origin) || /^https:\/\/mysanta[a-z0-9-]*\.vercel\.app$/.test(origin)) {
+        cb(null, true);
+        return;
+      }
+      cb(new Error('Not allowed by CORS'), false);
+    },
     credentials: true,
     methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
   });
