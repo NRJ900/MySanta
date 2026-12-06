@@ -32,6 +32,12 @@ export function LoginPage() {
     setServerError(null);
     try {
       await login(values.email, values.password);
+      const pendingCode = localStorage.getItem('mysanta_pending_code');
+      if (pendingCode) {
+        localStorage.removeItem('mysanta_pending_code');
+        navigate(`/events?code=${encodeURIComponent(pendingCode)}`, { replace: true });
+        return;
+      }
       navigate(from, { replace: true });
     } catch (err) {
       setServerError(

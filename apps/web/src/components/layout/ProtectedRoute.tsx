@@ -15,6 +15,11 @@ export function ProtectedRoute() {
   }
 
   if (!user) {
+    const params = new URLSearchParams(location.search);
+    const code = params.get('code');
+    if (code) {
+      localStorage.setItem('mysanta_pending_code', code.toUpperCase());
+    }
     return <Navigate to="/login" state={{ from: location }} replace />;
   }
 
