@@ -3,7 +3,7 @@ services:
     name: mysanta-api
     runtime: node
     plan: free
-    buildCommand: npm install && npm run build --workspace=@mysanta/shared && npm run build --workspace=@mysanta/validation && npm run build --workspace=@mysanta/api
+    buildCommand: npm install --include=dev && npm run build --workspace=@mysanta/shared && npm run build --workspace=@mysanta/validation && npm run build --workspace=@mysanta/api
     startCommand: npm run start --workspace=@mysanta/api
     healthCheckPath: /health
     envVars:
