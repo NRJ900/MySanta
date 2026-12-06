@@ -72,7 +72,12 @@ export function AppShell() {
     const es = new EventSource(url, { withCredentials: true });
     es.addEventListener('notification', (ev) => {
       void queryClient.invalidateQueries({ queryKey: ['notifications'] });
-      if (typeof window !== 'undefined' && 'Notification' in window && Notification.permission === 'granted') {
+      if (
+        typeof window !== 'undefined' &&
+        'Notification' in window &&
+        Notification.permission === 'granted' &&
+        localStorage.getItem('mysanta_os_alerts_disabled') !== 'true'
+      ) {
         try {
           const data = JSON.parse((ev as MessageEvent).data) as {
             title?: string;

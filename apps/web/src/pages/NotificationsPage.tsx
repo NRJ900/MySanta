@@ -1,11 +1,11 @@
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Bell, BellRing, CheckCheck, ChevronRight } from 'lucide-react';
+import { Bell, BellOff, BellRing, CheckCheck, ChevronRight } from 'lucide-react';
 import type { NotificationDTO } from '@mysanta/shared';
 import { apiRequest } from '../lib/api';
 import { useToast } from '../components/ui/Toast';
-import { Badge, Card, EmptyState } from '../components/ui/Primitives';
+import { Card, EmptyState } from '../components/ui/Primitives';
 import { Button } from '../components/ui/Button';
 import { cn, formatDateTime } from '../lib/utils';
 
@@ -44,6 +44,11 @@ export function NotificationsPage() {
     typeof window !== 'undefined' && 'Notification' in window
       ? Notification.permission
       : 'unsupported'
+  );
+  const [osAlertsDisabled, setOsAlertsDisabled] = useState<boolean>(() =>
+    typeof window !== 'undefined'
+      ? localStorage.getItem('mysanta_os_alerts_disabled') === 'true'
+      : false
   );
 
   const { data, isLoading } = useQuery({
@@ -94,9 +99,23 @@ export function NotificationsPage() {
     const result = await Notification.requestPermission();
     setPerm(result);
     if (result === 'granted') {
+      localStorage.removeItem('mysanta_os_alerts_disabled');
+      setOsAlertsDisabled(false);
       toast('OS-level alerts enabled for new tasks and replies!', 'success');
     } else if (result === 'denied') {
       toast('Notifications blocked by browser settings.', 'error');
+    }
+  };
+
+  const toggleOsAlerts = () => {
+    if (osAlertsDisabled) {
+      localStorage.removeItem('mysanta_os_alerts_disabled');
+      setOsAlertsDisabled(false);
+      toast('OS-level alerts turned on', 'success');
+    } else {
+      localStorage.setItem('mysanta_os_alerts_disabled', 'true');
+      setOsAlertsDisabled(true);
+      toast('OS-level alerts paused on this device', 'info');
     }
   };
 
@@ -112,7 +131,19 @@ export function NotificationsPage() {
 
         <div className="flex items-center gap-2 flex-wrap">
           {perm === 'granted' ? (
-            <Badge variant="success">OS Alerts On</Badge>
+            <Button size="sm" variant="outline" onClick={toggleOsAlerts}>
+              {osAlertsDisabled ? (
+                <>
+                  <BellOff className="h-3.5 w-3.5 text-zinc-400" />
+                  OS Alerts Off
+                </>
+              ) : (
+                <>
+                  <BellRing className="h-3.5 w-3.5 text-emerald-400" />
+                  OS Alerts On
+                </>
+              )}
+            </Button>
           ) : (
             perm !== 'unsupported' &&
             perm !== 'denied' && (
