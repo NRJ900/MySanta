@@ -318,7 +318,7 @@ export function AppShell() {
       {/* Mobile Bottom Tab Bar */}
       <nav
         aria-label="Mobile navigation"
-        className="fixed bottom-0 inset-x-0 z-30 border-t border-[#222227] bg-[#0c0c0f]/95 backdrop-blur pb-[env(safe-area-inset-bottom)] md:hidden"
+        className="fixed bottom-0 inset-x-0 z-30 border-t border-[#222227] bg-[#09090b]/95 backdrop-blur pb-[env(safe-area-inset-bottom)] md:hidden"
       >
         <div className={cn('grid h-16', isOrganizer ? 'grid-cols-3' : 'grid-cols-5')}>
           {navItems.map((item) => {
