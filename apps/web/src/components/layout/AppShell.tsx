@@ -121,7 +121,7 @@ export function AppShell() {
   };
 
   return (
-    <div className="min-h-screen bg-[#09090b] text-zinc-100 flex flex-col md:flex-row">
+    <div className="min-h-dvh bg-[#09090b] text-zinc-100 flex flex-col md:flex-row">
       {/* Desktop Sidebar */}
       <aside className="hidden md:flex md:w-60 md:flex-col md:fixed md:inset-y-0 border-r border-[#222227] bg-[#0c0c0f]">
         <div className="flex h-14 items-center gap-2.5 px-5 border-b border-[#222227]">
@@ -291,7 +291,7 @@ export function AppShell() {
       )}
 
       {/* Main Content */}
-      <main className="flex-1 md:pl-60 pb-20 md:pb-8">
+      <main className="flex-1 md:pl-60 pb-24 md:pb-8">
         {user && !user.emailVerified && (
           <div className="border-b border-amber-800/50 bg-amber-950/30 px-4 py-2.5 text-xs text-amber-200 flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2">
@@ -318,7 +318,7 @@ export function AppShell() {
       {/* Mobile Bottom Tab Bar */}
       <nav
         aria-label="Mobile navigation"
-        className="fixed bottom-0 inset-x-0 z-30 border-t border-[#222227] bg-[#0c0c0f]/95 backdrop-blur md:hidden"
+        className="fixed bottom-0 inset-x-0 z-30 border-t border-[#222227] bg-[#0c0c0f]/95 backdrop-blur pb-[env(safe-area-inset-bottom)] md:hidden"
       >
         <div className={cn('grid h-16', isOrganizer ? 'grid-cols-3' : 'grid-cols-5')}>
           {navItems.map((item) => {
