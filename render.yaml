@@ -1,0 +1,27 @@
+services:
+  - type: web
+    name: mysanta-api
+    runtime: node
+    plan: free
+    buildCommand: npm install && npm run build --workspace=@mysanta/shared && npm run build --workspace=@mysanta/validation && npm run build --workspace=@mysanta/api
+    startCommand: npm run start --workspace=@mysanta/api
+    healthCheckPath: /health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: PORT
+        value: 4000
+      - key: APP_URL
+        value: https://mysanta.nrj900.me
+      - key: SESSION_SECRET
+        generateValue: true
+      - key: SUPABASE_URL
+        sync: false
+      - key: SUPABASE_ANON_KEY
+        sync: false
+      - key: SUPABASE_SERVICE_ROLE_KEY
+        sync: false
+      - key: RESEND_API_KEY
+        sync: false
+      - key: EMAIL_FROM
+        value: MySanta <noreply@nrj900.me>
