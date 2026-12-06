@@ -17,7 +17,8 @@ export function LoginPage() {
   const [serverError, setServerError] = useState<string | null>(null);
   const [showPassword, setShowPassword] = useState(false);
 
-  const from = (location.state as { from?: { pathname: string } } | null)?.from?.pathname || '/dashboard';
+  const fromLoc = (location.state as { from?: { pathname: string; search?: string } } | null)?.from;
+  const from = fromLoc ? `${fromLoc.pathname}${fromLoc.search ?? ''}` : '/dashboard';
 
   const {
     register,

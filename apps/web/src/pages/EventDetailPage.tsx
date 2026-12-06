@@ -184,6 +184,26 @@ export function EventDetailPage() {
     toast('Registration code copied', 'success');
   };
 
+  const handleCopyInviteLink = () => {
+    if (!event.registrationCode) return;
+    const url = `${window.location.origin}/events?code=${encodeURIComponent(event.registrationCode)}`;
+    void navigator.clipboard.writeText(url);
+    toast('Join link copied', 'success');
+  };
+
+  const handleCopyShareMessage = () => {
+    if (!event.registrationCode) return;
+    const url = `${window.location.origin}/events?code=${encodeURIComponent(event.registrationCode)}`;
+    const text = [
+      `🎁 *You're invited to MySanta: ${event.name}*`,
+      `Join our Secret Santa exchange with code: *${event.registrationCode}*`,
+      '',
+      `👉 Join here: ${url}`,
+    ].join('\n');
+    void navigator.clipboard.writeText(text);
+    toast('WhatsApp / chat invite copied!', 'success');
+  };
+
   const handleJoinAsOrganizer = async () => {
     if (!event.registrationCode) return;
     try {
@@ -529,10 +549,18 @@ export function EventDetailPage() {
                   {event.registrationCode}
                 </p>
               </div>
-              <div className="flex items-center gap-2">
+              <div className="flex items-center gap-2 flex-wrap">
                 <Button size="sm" variant="secondary" onClick={handleCopyCode}>
                   <Copy className="h-3.5 w-3.5" />
                   Copy Code
+                </Button>
+                <Button size="sm" variant="secondary" onClick={handleCopyInviteLink}>
+                  <Copy className="h-3.5 w-3.5" />
+                  Copy Link
+                </Button>
+                <Button size="sm" onClick={handleCopyShareMessage}>
+                  <Copy className="h-3.5 w-3.5" />
+                  Copy Invite Message
                 </Button>
                 {event.status === 'registration_open' && (
                   <Button size="sm" variant="outline" onClick={handleCloseRegistration}>

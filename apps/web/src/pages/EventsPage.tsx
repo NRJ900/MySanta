@@ -1,5 +1,5 @@
-import React, { useState } from 'react';
-import { Link } from 'react-router-dom';
+import React, { useEffect, useState } from 'react';
+import { Link, useSearchParams } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { CalendarDays, ChevronRight, Plus, Users } from 'lucide-react';
 import type { EventSummary } from '@mysanta/shared';
@@ -16,8 +16,16 @@ export function EventsPage() {
   const isOrganizer = user?.role === 'organizer';
   const { toast } = useToast();
   const queryClient = useQueryClient();
-  const [joinCode, setJoinCode] = useState('');
+  const [searchParams] = useSearchParams();
+  const [joinCode, setJoinCode] = useState(() => (searchParams.get('code') ?? '').toUpperCase());
   const [joining, setJoining] = useState(false);
+
+  useEffect(() => {
+    const codeParam = searchParams.get('code');
+    if (codeParam) {
+      setJoinCode(codeParam.toUpperCase());
+    }
+  }, [searchParams]);
 
   const { data, isLoading } = useQuery({
     queryKey: ['events'],
