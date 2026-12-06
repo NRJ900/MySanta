@@ -13,6 +13,7 @@ const TEST_ENV = {
   SUPABASE_ANON_KEY: 'test-anon-key-123456',
   SUPABASE_SERVICE_ROLE_KEY: 'test-service-role-key-123456',
   RESEND_API_KEY: '',
+  MAILTRAP_API_TOKEN: '',
   EMAIL_FROM: 'MySanta <noreply@mysanta.test>',
 };
 

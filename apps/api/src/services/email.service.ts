@@ -9,24 +9,71 @@ export interface EmailSendPayload {
   text: string;
   html: string;
   notificationId?: string;
+  category?: string;
+}
+
+function parseFromHeader(fromValue: string): { email: string; name: string } {
+  const match = /^(.*?)\s*<([^>]+)>$/.exec(fromValue.trim());
+  if (match && match[2]) {
+    return {
+      name: match[1]?.trim() || 'MySanta',
+      email: match[2].trim(),
+    };
+  }
+  return {
+    name: 'MySanta',
+    email: fromValue.trim(),
+  };
 }
 
 export class EmailService {
   private readonly resend: Resend | null;
+  private readonly mailtrapToken: string;
   private readonly from: string;
+  private readonly fromParts: { email: string; name: string };
 
   constructor(
     private readonly env: EnvConfig,
     private readonly admin: SupabaseClient
   ) {
-    this.resend = env.RESEND_API_KEY && env.RESEND_API_KEY.startsWith('re_')
-      ? new Resend(env.RESEND_API_KEY)
-      : null;
+    this.mailtrapToken = env.MAILTRAP_API_TOKEN?.trim() || '';
+    this.resend =
+      !this.mailtrapToken && env.RESEND_API_KEY && env.RESEND_API_KEY.startsWith('re_')
+        ? new Resend(env.RESEND_API_KEY)
+        : null;
     this.from = env.EMAIL_FROM;
+    this.fromParts = parseFromHeader(env.EMAIL_FROM);
+  }
+
+  private async sendViaMailtrap(payload: EmailSendPayload): Promise<string | null> {
+    const res = await fetch('https://send.api.mailtrap.io/api/send', {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${this.mailtrapToken}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        from: this.fromParts,
+        to: [{ email: payload.to }],
+        subject: payload.subject,
+        text: payload.text,
+        html: payload.html,
+        category: payload.category ?? 'MySanta',
+      }),
+    });
+
+    if (!res.ok) {
+      const errText = await res.text().catch(() => res.statusText);
+      throw new Error(`Mailtrap API error (${res.status}): ${errText}`);
+    }
+
+    const body = (await res.json().catch(() => ({}))) as { message_ids?: string[] };
+    return body.message_ids?.[0] ?? null;
   }
 
   /**
    * Sends a transactional email with retry handling and delivery status logging.
+   * Uses Mailtrap Sending API when MAILTRAP_API_TOKEN is configured, otherwise Resend.
    * Never throws to callers so primary workflows (e.g., task creation) are never blocked.
    */
   async sendWithRetry(payload: EmailSendPayload, maxRetries = 3): Promise<boolean> {
@@ -43,14 +90,13 @@ export class EmailService {
 
     const logId = logRow?.id as string | undefined;
 
-    if (!this.resend) {
-      // Resend API key not configured; mark log as skipped/failed gracefully without blocking
+    if (!this.mailtrapToken && !this.resend) {
       if (logId) {
         await this.admin
           .from('email_delivery_logs')
           .update({
             status: 'failed',
-            last_error: 'RESEND_API_KEY is not configured',
+            last_error: 'Neither MAILTRAP_API_TOKEN nor RESEND_API_KEY is configured',
           })
           .eq('id', logId);
       }
@@ -61,16 +107,23 @@ export class EmailService {
 
     for (let attempt = 1; attempt <= maxRetries; attempt++) {
       try {
-        const result = await this.resend.emails.send({
-          from: this.from,
-          to: payload.to,
-          subject: payload.subject,
-          text: payload.text,
-          html: payload.html,
-        });
+        let messageId: string | null = null;
 
-        if (result.error) {
-          throw new Error(result.error.message);
+        if (this.mailtrapToken) {
+          messageId = await this.sendViaMailtrap(payload);
+        } else if (this.resend) {
+          const result = await this.resend.emails.send({
+            from: this.from,
+            to: payload.to,
+            subject: payload.subject,
+            text: payload.text,
+            html: payload.html,
+          });
+
+          if (result.error) {
+            throw new Error(result.error.message);
+          }
+          messageId = result.data?.id ?? null;
         }
 
         if (logId) {
@@ -78,7 +131,7 @@ export class EmailService {
             .from('email_delivery_logs')
             .update({
               status: 'sent',
-              provider_message_id: result.data?.id ?? null,
+              provider_message_id: messageId,
               retry_count: attempt - 1,
               last_error: null,
             })

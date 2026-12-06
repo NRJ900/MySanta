@@ -18,6 +18,7 @@ const envSchema = z.object({
   SUPABASE_ANON_KEY: z.string().min(10, 'SUPABASE_ANON_KEY is required'),
   SUPABASE_SERVICE_ROLE_KEY: z.string().min(10, 'SUPABASE_SERVICE_ROLE_KEY is required'),
   RESEND_API_KEY: z.string().optional().default(''),
+  MAILTRAP_API_TOKEN: z.string().optional().default(''),
   EMAIL_FROM: z.string().default('MySanta <noreply@mysanta.app>'),
 });
 
