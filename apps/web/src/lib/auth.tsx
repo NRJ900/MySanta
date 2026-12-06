@@ -32,8 +32,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     if (getAccessToken()) {
       void refreshUser();
     } else {
-      // Attempt cookie-based session restore
-      void refreshUser();
+      setLoading(false);
     }
   }, [refreshUser]);
 
