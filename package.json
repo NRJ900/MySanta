@@ -1,0 +1,25 @@
+{
+  "name": "mysanta",
+  "version": "1.0.0",
+  "private": true,
+  "description": "MySanta - Private Secret Santa platform with anonymous task delivery and conversations",
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "scripts": {
+    "dev": "concurrently -n api,web -c cyan,magenta \"npm run dev --workspace=@mysanta/api\" \"npm run dev --workspace=@mysanta/web\"",
+    "dev:api": "npm run dev --workspace=@mysanta/api",
+    "dev:web": "npm run dev --workspace=@mysanta/web",
+    "build": "npm run build --workspace=@mysanta/shared && npm run build --workspace=@mysanta/validation && npm run build --workspace=@mysanta/api && npm run build --workspace=@mysanta/web",
+    "typecheck": "npm run typecheck --workspace=@mysanta/shared && npm run typecheck --workspace=@mysanta/validation && npm run typecheck --workspace=@mysanta/api && npm run typecheck --workspace=@mysanta/web",
+    "test": "npm run test --workspace=@mysanta/validation && npm run test --workspace=@mysanta/api"
+  },
+  "devDependencies": {
+    "concurrently": "^9.1.2",
+    "typescript": "^5.7.3"
+  },
+  "engines": {
+    "node": ">=20.0.0"
+  }
+}

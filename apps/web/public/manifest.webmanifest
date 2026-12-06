@@ -1,0 +1,18 @@
+{
+  "name": "MySanta",
+  "short_name": "MySanta",
+  "description": "Private Secret Santa platform with anonymous task delivery and conversations",
+  "start_url": "/dashboard",
+  "display": "standalone",
+  "background_color": "#09090b",
+  "theme_color": "#09090b",
+  "orientation": "portrait-primary",
+  "icons": [
+    {
+      "src": "/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
