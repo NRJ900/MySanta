@@ -9,6 +9,29 @@ import {
   setRefreshToken,
 } from './api';
 
+const USER_CACHE_KEY = 'mysanta_user';
+
+function readCachedUser(): UserProfile | null {
+  try {
+    const raw = localStorage.getItem(USER_CACHE_KEY);
+    return raw ? (JSON.parse(raw) as UserProfile) : null;
+  } catch {
+    return null;
+  }
+}
+
+function writeCachedUser(user: UserProfile | null) {
+  try {
+    if (user) {
+      localStorage.setItem(USER_CACHE_KEY, JSON.stringify(user));
+    } else {
+      localStorage.removeItem(USER_CACHE_KEY);
+    }
+  } catch {
+    // ignore storage errors
+  }
+}
+
 interface AuthContextValue {
   user: UserProfile | null;
   loading: boolean;
@@ -20,18 +43,21 @@ interface AuthContextValue {
 const AuthContext = createContext<AuthContextValue | null>(null);
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
-  const [user, setUser] = useState<UserProfile | null>(null);
-  const [loading, setLoading] = useState(true);
+  const hasStoredToken = Boolean(getAccessToken() || getRefreshToken());
+  const initialCached = hasStoredToken ? readCachedUser() : null;
+
+  const [user, setUser] = useState<UserProfile | null>(initialCached);
+  const [loading, setLoading] = useState<boolean>(hasStoredToken && !initialCached);
 
   const refreshUser = useCallback(async () => {
     try {
       const data = await apiRequest<{ user: UserProfile }>('/api/auth/me');
       setUser(data.user);
+      writeCachedUser(data.user);
     } catch (err) {
-      // Only clear tokens if the session was genuinely rejected (401/403),
-      // NOT on Render cold-start 502/503 or transient network failures.
       if (err instanceof ApiClientError && (err.status === 401 || err.status === 403)) {
         setUser(null);
+        writeCachedUser(null);
         setAccessToken(null);
         setRefreshToken(null);
       }
@@ -44,6 +70,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     if (getAccessToken() || getRefreshToken()) {
       void refreshUser();
     } else {
+      writeCachedUser(null);
       setLoading(false);
     }
   }, [refreshUser]);
@@ -62,6 +89,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       setRefreshToken(data.refreshToken);
     }
     setUser(data.user);
+    writeCachedUser(data.user);
     return data.user;
   }, []);
 
@@ -71,6 +99,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     } finally {
       setAccessToken(null);
       setRefreshToken(null);
+      writeCachedUser(null);
       setUser(null);
     }
   }, []);
