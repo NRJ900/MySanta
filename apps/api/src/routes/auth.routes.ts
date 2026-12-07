@@ -147,6 +147,7 @@ export async function registerAuthRoutes(app: FastifyInstance, ctx: AppContext):
 
       return reply.send({
         accessToken: data.session.access_token,
+        refreshToken: data.session.refresh_token,
         expiresAt: data.session.expires_at,
         user: {
           id: profile.id,
@@ -165,7 +166,8 @@ export async function registerAuthRoutes(app: FastifyInstance, ctx: AppContext):
   );
 
   app.post('/api/auth/refresh', async (request, reply) => {
-    const refreshToken = request.cookies?.['mysanta_refresh_token'];
+    const body = (request.body as { refreshToken?: string } | undefined) ?? {};
+    const refreshToken = body.refreshToken || request.cookies?.['mysanta_refresh_token'];
     if (!refreshToken) {
       throw new UnauthorizedError('Refresh token is required');
     }
@@ -186,7 +188,11 @@ export async function registerAuthRoutes(app: FastifyInstance, ctx: AppContext):
       maxAge: refreshCookieMaxAge,
     });
 
-    return reply.send({ accessToken: data.session.access_token });
+    return reply.send({
+      accessToken: data.session.access_token,
+      refreshToken: data.session.refresh_token,
+      expiresAt: data.session.expires_at,
+    });
   });
 
   app.post('/api/auth/logout', async (request, reply) => {

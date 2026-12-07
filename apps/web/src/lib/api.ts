@@ -16,6 +16,8 @@ export class ApiClientError extends Error {
 }
 
 let accessToken: string | null = localStorage.getItem('mysanta_token');
+let refreshToken: string | null = localStorage.getItem('mysanta_refresh_token');
+let refreshPromise: Promise<boolean> | null = null;
 
 export function setAccessToken(token: string | null) {
   accessToken = token;
@@ -26,65 +28,85 @@ export function setAccessToken(token: string | null) {
   }
 }
 
+export function setRefreshToken(token: string | null) {
+  refreshToken = token;
+  if (token) {
+    localStorage.setItem('mysanta_refresh_token', token);
+  } else {
+    localStorage.removeItem('mysanta_refresh_token');
+  }
+}
+
 export function getAccessToken(): string | null {
   return accessToken;
 }
 
-let refreshRequest: Promise<string | null> | null = null;
+export function getRefreshToken(): string | null {
+  return refreshToken;
+}
 
-function refreshAccessToken(): Promise<string | null> {
-  if (!refreshRequest) {
-    refreshRequest = (async () => {
+async function tryRefreshSession(): Promise<boolean> {
+  if (!refreshToken) return false;
+  if (refreshPromise) return refreshPromise;
+
+  refreshPromise = (async () => {
+    try {
       const res = await fetch(`${API_BASE}/api/auth/refresh`, {
         method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
         credentials: 'include',
+        body: JSON.stringify({ refreshToken }),
       });
 
       if (!res.ok) {
-        setAccessToken(null);
-        return null;
+        if (res.status === 401 || res.status === 403) {
+          setAccessToken(null);
+          setRefreshToken(null);
+        }
+        return false;
       }
 
-      const data = (await res.json()) as { accessToken?: unknown };
-      if (typeof data.accessToken !== 'string' || data.accessToken.length === 0) {
-        throw new ApiClientError(500, 'INVALID_REFRESH_RESPONSE', 'Invalid session refresh response');
-      }
-
+      const data = (await res.json()) as {
+        accessToken: string;
+        refreshToken: string;
+      };
       setAccessToken(data.accessToken);
-      return data.accessToken;
-    })().finally(() => {
-      refreshRequest = null;
-    });
-  }
+      setRefreshToken(data.refreshToken);
+      return true;
+    } catch {
+      // Network/cold-start error: keep tokens so user isn't logged out
+      return false;
+    } finally {
+      refreshPromise = null;
+    }
+  })();
 
-  return refreshRequest;
+  return refreshPromise;
 }
 
 export async function apiRequest<T>(
   path: string,
-  options: RequestInit = {}
+  options: RequestInit = {},
+  allowRetry = true
 ): Promise<T> {
-  const sendRequest = () => {
-    const headers = new Headers(options.headers);
-    if (options.body && !headers.has('Content-Type')) {
-      headers.set('Content-Type', 'application/json');
-    }
-    if (accessToken) {
-      headers.set('Authorization', `Bearer ${accessToken}`);
-    }
+  const headers = new Headers(options.headers);
+  if (options.body && !headers.has('Content-Type')) {
+    headers.set('Content-Type', 'application/json');
+  }
+  if (accessToken) {
+    headers.set('Authorization', `Bearer ${accessToken}`);
+  }
 
-    return fetch(`${API_BASE}${path}`, {
-      ...options,
-      headers,
-      credentials: 'include',
-    });
-  };
+  const res = await fetch(`${API_BASE}${path}`, {
+    ...options,
+    headers,
+    credentials: 'include',
+  });
 
-  let res = await sendRequest();
-  if (res.status === 401 && path !== '/api/auth/refresh') {
-    const refreshedToken = await refreshAccessToken();
-    if (refreshedToken) {
-      res = await sendRequest();
+  if (res.status === 401 && allowRetry && path !== '/api/auth/login' && path !== '/api/auth/refresh') {
+    const refreshed = await tryRefreshSession();
+    if (refreshed) {
+      return apiRequest<T>(path, options, false);
     }
   }
 
