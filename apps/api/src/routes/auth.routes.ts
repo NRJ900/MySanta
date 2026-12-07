@@ -12,6 +12,13 @@ import { ConflictError, UnauthorizedError, ValidationError } from '../lib/errors
 
 export async function registerAuthRoutes(app: FastifyInstance, ctx: AppContext): Promise<void> {
   const { admin, anon, env, requireAuth } = ctx;
+  const authCookieOptions = {
+    httpOnly: true,
+    secure: env.NODE_ENV === 'production',
+    sameSite: env.NODE_ENV === 'production' ? ('none' as const) : ('lax' as const),
+    path: '/',
+  };
+  const refreshCookieMaxAge = 60 * 60 * 24 * 30;
 
   // Rate-limited registration
   app.post(
@@ -130,11 +137,12 @@ export async function registerAuthRoutes(app: FastifyInstance, ctx: AppContext):
       }
 
       reply.setCookie('mysanta_access_token', data.session.access_token, {
-        httpOnly: true,
-        secure: env.NODE_ENV === 'production',
-        sameSite: 'lax',
-        path: '/',
+        ...authCookieOptions,
         maxAge: data.session.expires_in,
+      });
+      reply.setCookie('mysanta_refresh_token', data.session.refresh_token, {
+        ...authCookieOptions,
+        maxAge: refreshCookieMaxAge,
       });
 
       return reply.send({
@@ -156,13 +164,39 @@ export async function registerAuthRoutes(app: FastifyInstance, ctx: AppContext):
     }
   );
 
+  app.post('/api/auth/refresh', async (request, reply) => {
+    const refreshToken = request.cookies?.['mysanta_refresh_token'];
+    if (!refreshToken) {
+      throw new UnauthorizedError('Refresh token is required');
+    }
+
+    const { data, error } = await anon.auth.refreshSession({ refresh_token: refreshToken });
+    if (error || !data.session) {
+      reply.clearCookie('mysanta_access_token', authCookieOptions);
+      reply.clearCookie('mysanta_refresh_token', authCookieOptions);
+      throw new UnauthorizedError('Invalid or expired session');
+    }
+
+    reply.setCookie('mysanta_access_token', data.session.access_token, {
+      ...authCookieOptions,
+      maxAge: data.session.expires_in,
+    });
+    reply.setCookie('mysanta_refresh_token', data.session.refresh_token, {
+      ...authCookieOptions,
+      maxAge: refreshCookieMaxAge,
+    });
+
+    return reply.send({ accessToken: data.session.access_token });
+  });
+
   app.post('/api/auth/logout', async (request, reply) => {
     const token = request.cookies?.['mysanta_access_token'];
     if (token) {
       await admin.auth.admin.signOut(token).catch(() => undefined);
     }
 
-    reply.clearCookie('mysanta_access_token', { path: '/' });
+    reply.clearCookie('mysanta_access_token', authCookieOptions);
+    reply.clearCookie('mysanta_refresh_token', authCookieOptions);
     return reply.send({ success: true });
   });
 

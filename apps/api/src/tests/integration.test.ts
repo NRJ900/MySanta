@@ -72,6 +72,61 @@ describe('MySanta End-to-End Integration Tests', () => {
     userIds[key] = body.user.id;
   }
 
+  it('refreshes an authenticated session and rotates the refresh cookie', async () => {
+    const registration = await app.inject({
+      method: 'POST',
+      url: '/api/auth/register',
+      payload: {
+        fullName: 'Session Test',
+        username: 'session_test',
+        email: 'session-test@company.com',
+        role: 'participant',
+        password: 'Password123',
+        confirmPassword: 'Password123',
+      },
+    });
+    expect(registration.statusCode).toBe(201);
+
+    const login = await app.inject({
+      method: 'POST',
+      url: '/api/auth/login',
+      payload: { email: 'session-test@company.com', password: 'Password123' },
+    });
+    expect(login.statusCode).toBe(200);
+    const loginCookies = login.headers['set-cookie'];
+    const refreshCookie = (Array.isArray(loginCookies) ? loginCookies : [loginCookies]).find(
+      (cookie) => cookie?.startsWith('mysanta_refresh_token=')
+    );
+    expect(refreshCookie).toBeDefined();
+
+    const refreshed = await app.inject({
+      method: 'POST',
+      url: '/api/auth/refresh',
+      headers: { cookie: refreshCookie!.split(';', 1)[0]! },
+    });
+    expect(refreshed.statusCode).toBe(200);
+    expect(refreshed.json().accessToken).not.toBe(login.json().accessToken);
+    const authenticated = await app.inject({
+      method: 'GET',
+      url: '/api/auth/me',
+      headers: { authorization: `Bearer ${refreshed.json().accessToken}` },
+    });
+    expect(authenticated.statusCode).toBe(200);
+    const refreshedCookies = refreshed.headers['set-cookie'];
+    expect(
+      (Array.isArray(refreshedCookies) ? refreshedCookies : [refreshedCookies]).some(
+        (cookie) => cookie?.startsWith('mysanta_refresh_token=') && !cookie.includes('Max-Age=0')
+      )
+    ).toBe(true);
+
+    const reusedRefreshToken = await app.inject({
+      method: 'POST',
+      url: '/api/auth/refresh',
+      headers: { cookie: refreshCookie!.split(';', 1)[0]! },
+    });
+    expect(reusedRefreshToken.statusCode).toBe(401);
+  });
+
   it('registers users, enforces unique username, prevents email enumeration, and blocks unauthenticated access', async () => {
     // Unauthorized check
     const unauth = await app.inject({ method: 'GET', url: '/api/events' });
