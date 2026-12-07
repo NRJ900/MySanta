@@ -28,6 +28,7 @@ export class InMemorySupabaseStore {
 
   public authUsers: AuthRecord[] = [];
   public tokens = new Map<string, string>(); // token -> userId
+  public refreshTokens = new Map<string, string>(); // refresh token -> userId
 
   createClient(): SupabaseClient {
     // eslint-disable-next-line @typescript-eslint/no-this-alias
@@ -59,12 +60,40 @@ export class InMemorySupabaseStore {
           return { data: { user: null, session: null }, error: { message: 'Invalid credentials' } };
         }
         const token = `tok_${randomUUID()}`;
+        const refreshToken = `refresh_${randomUUID()}`;
         store.tokens.set(token, user.id);
+        store.refreshTokens.set(refreshToken, user.id);
         return {
           data: {
             user,
             session: {
               access_token: token,
+              refresh_token: refreshToken,
+              expires_in: 3600,
+              expires_at: Math.floor(Date.now() / 1000) + 3600,
+            },
+          },
+          error: null,
+        };
+      },
+      async refreshSession({ refresh_token }: { refresh_token: string }) {
+        const userId = store.refreshTokens.get(refresh_token);
+        const user = store.authUsers.find((u) => u.id === userId);
+        if (!user) {
+          return { data: { user: null, session: null }, error: { message: 'Invalid refresh token' } };
+        }
+
+        store.refreshTokens.delete(refresh_token);
+        const token = `tok_${randomUUID()}`;
+        const nextRefreshToken = `refresh_${randomUUID()}`;
+        store.tokens.set(token, user.id);
+        store.refreshTokens.set(nextRefreshToken, user.id);
+        return {
+          data: {
+            user,
+            session: {
+              access_token: token,
+              refresh_token: nextRefreshToken,
               expires_in: 3600,
               expires_at: Math.floor(Date.now() / 1000) + 3600,
             },
@@ -87,7 +116,13 @@ export class InMemorySupabaseStore {
           return { data: {}, error: null };
         },
         async signOut(token: string) {
+          const userId = store.tokens.get(token);
           store.tokens.delete(token);
+          if (userId) {
+            for (const [refreshToken, refreshUserId] of store.refreshTokens) {
+              if (refreshUserId === userId) store.refreshTokens.delete(refreshToken);
+            }
+          }
           return { error: null };
         },
         async updateUserById(id: string, attrs: { password?: string }) {
